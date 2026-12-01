@@ -74,3 +74,73 @@ The startup logs show the database migrations running against MySQL, so the app 
 About $2.50 so far over the few days I had it running. The load balancer, database, and Fargate task all bill by the hour. When I'm not working on it I stop the database and set the service to 0 tasks.
 
 **Tech:** AWS (VPC, ECS Fargate, ALB, RDS MySQL, Secrets Manager, ECR, IAM, CloudWatch, SNS, CloudShell), Docker, Flask
+
+
+## Rebuilding it with Terraform
+
+The `terraform/` folder builds the whole stack from scratch: the VPC with public and private subnets, three security groups, the RDS MySQL database, two secrets in Secrets Manager (Terraform generates the passwords), an ECR repository, the ECS Fargate cluster and service, the load balancer, and a CloudWatch alarm that emails me through SNS.
+
+### What you need first
+
+- An AWS account and the AWS CLI (v2)
+- Terraform
+- Docker, to build and push the app image
+- The region is `us-east-2`
+
+### Steps
+
+1. **Sign in to AWS** and check that it worked:
+```
+   aws login
+   aws sts get-caller-identity
+```
+
+2. **Go to the Terraform folder** and set your email for the alarm. This file is in `.gitignore`, so it won't be committed:
+```
+   cd terraform
+   echo 'alert_email = "you@example.com"' > terraform.tfvars
+```
+
+3. **Initialize and check the plan:**
+```
+   terraform init
+   terraform plan
+```
+
+4. **Create the image repository first.** The ECS service needs an image to start, so create the ECR repository on its own: [CONFIRM THE RESOURCE NAME]
+```
+   terraform apply -target=aws_ecr_repository.app
+```
+
+5. **Build and push the app image** from the Microblog folder. Replace `<account-id>` with your AWS account number:
+```
+   aws ecr get-login-password --region us-east-2 | docker login --username AWS --password-stdin <account-id>.dkr.ecr.us-east-2.amazonaws.com
+   docker build --platform linux/amd64 -t <account-id>.dkr.ecr.us-east-2.amazonaws.com/microblog:latest .
+   docker push <account-id>.dkr.ecr.us-east-2.amazonaws.com/microblog:latest
+```
+
+6. **Create everything else.** This takes about 10 to 15 minutes, mostly waiting for the database:
+```
+   terraform apply
+```
+   Type `yes` when asked. AWS also sends a confirmation email for the alarm. Click the link in it, or the alerts won't arrive.
+
+7. **Open the app.** [CONFIRM THE OUTPUT NAME]
+```
+   terraform output alb_url
+```
+   Paste that address into your browser. It may take a minute or two for the target to show healthy.
+
+8. **Test the alarm (optional).** Set the service to zero tasks in the ECS console, or with the CLI, and wait for the email. Then set it back to one.
+
+### Tearing it down
+
+```
+terraform destroy
+```
+
+This removes everything, including the ECR repository and the image in it, so you'll push the image again next time (step 5). Secrets are deleted right away, so the same names can be reused on the next build.
+
+### Cost and state
+
+The load balancer, database, and Fargate task all bill by the hour, so destroy the stack when you're done. Terraform keeps its state in a local file, which includes the generated database password, so it's in `.gitignore` and should never be committed. For a team, I'd use remote state in S3 with locking.
