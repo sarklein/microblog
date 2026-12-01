@@ -75,5 +75,3 @@ About $2.50 so far over the few days I had it running. The load balancer, databa
 
 **Tech:** AWS (VPC, ECS Fargate, ALB, RDS MySQL, Secrets Manager, ECR, IAM, CloudWatch, SNS, CloudShell), Docker, Flask
 
-
-oy the stack when you're done. Terraform keeps its state in a local file, which includes the generated database password, so it's in `.gitignore` and should never be committed. For a team, I'd use remote state in S3 with locking.
