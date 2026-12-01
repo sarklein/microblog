@@ -67,7 +67,7 @@ The startup logs show the database migrations running against MySQL, so the app 
 - Put the tasks in private subnets.
 - Add HTTPS and a domain name.
 - Run RDS in Multi-AZ and use at least two tasks.
-- Rebuild it all in Terraform.
+- Currently rebuilding it in Terraform: [microblog-terraform](https://github.com/sarklein/microblog-terraform) (network and database layers done, more in progress).
 
 ## Cost
 
